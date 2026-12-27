@@ -1,0 +1,20 @@
+/* Build-Up. The matrix, facts and history strip are in game.css. */
+.v-attack .matrix{touch-action:none}
+.v-attack .option{transition:background .1s,box-shadow .1s}
+.v-attack .option.on{transform:translateY(4px)}
+.v-attack .facts{right:8px;flex-wrap:wrap}
+.v-attack .theirs em{display:block;font-weight:700;margin-top:2px;color:#fff}
+.v-attack .theirs p{position:relative}
+.v-attack .theirs u{position:absolute;right:-2px;top:50%;width:26px;height:28px;margin-top:-14px;border:2px solid #fff;border-radius:7px}
+.v-attack .lock.wait{min-height:26px;margin:0!important;font-size:17px!important;border-radius:6px;display:flex;align-items:center;justify-content:center}
+.v-attack .job{gap:6px}
+.v-attack .option[data-long] h3{font-size:15px;letter-spacing:-.01em}
+/* six long words must fit beside the label at 360 */
+.v-attack .sofar.has span{white-space:normal;width:38px;font-size:14px;line-height:13px}
+.v-attack .sofar{gap:3px}.v-attack .sofar i{font-size:14px;padding:5px 4px}
+@media (min-width:400px){.v-attack .sofar{gap:5px}.v-attack .sofar i{font-size:15px;padding:4px 6px}}
+.v-attack .option .tag{top:-20px;z-index:2}
+
+.v-attack .theirs .head{position:absolute;left:0;top:0;width:66px;height:var(--mh);display:grid;align-content:end;padding-bottom:5px;font-size:15px;line-height:1;font-weight:700;color:#CDB6FF}
+.v-attack .theirs{position:relative}
+.v-attack .sofar.lift{color:var(--you);font-size:17px;justify-content:center}

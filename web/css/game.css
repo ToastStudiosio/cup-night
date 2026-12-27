@@ -1,0 +1,254 @@
+/* Lifted whole from docs/design/mockups.html (style#game-css). Shell additions live in shell.css; variant styles in css/<id>.css */
+:root{
+  /* night and stadium */
+  --night:#0C1B33; --night-2:#16294A; --night-3:#24406B; --night-line:#3A5A8C;
+  --grass:#2F9E48; --grass-2:#278C3F; --grass-dark:#14572A; --chalk:#F6FBEF;
+  /* sides: always from the viewer's seat */
+  --you:#FFD21E; --you-d:#B78600; --you-ink:#1B1500;
+  --rival:#7A3DE0; --rival-d:#4A1E9C; --rival-l:#CDB6FF; --rival-ink:#FFFFFF;
+  /* surfaces the player reads from */
+  --card:#FFFFFF; --card-2:#EAF0F6; --ink:#0F1A2C; --ink-2:#4A5870; --edge:#C3CEDC;
+  /* results. Always with a word, never colour alone */
+  --good:#0B7F3B; --good-bg:#CFF2D8; --mid:#8A5200; --mid-bg:#FFE7B8; --bad:#B3202C; --bad-bg:#FFD9D6;
+  --led:#FFB52B; --led-low:#FF6A55;
+  --r-s:6px; --r-m:10px; --r-l:16px;
+  --gap:8px; --side:8px;
+  --shout:"Futura-CondensedExtraBold","Futura",Impact,"Anton","Haettenschweiler","Roboto Condensed","sans-serif-condensed",sans-serif;
+  --text:"Avenir Next Condensed","Barlow Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",system-ui,sans-serif;
+}
+.game,.game *{box-sizing:border-box;min-width:0}
+.game{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--night);color:#fff;
+  font:600 16px/1.2 var(--text);-webkit-font-smoothing:antialiased;user-select:none}
+.game button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.game button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.game i,.game em{font-style:normal}
+.shout{font-family:var(--shout);font-stretch:condensed;font-weight:800;line-height:1;letter-spacing:.01em}
+
+/* ---- header: two scarves and the fourth official's board ---- */
+.hud{display:grid;grid-template-columns:48px 1fr 48px;gap:6px;padding:6px var(--side);flex:none;align-items:center}
+.hud-btn{width:48px;height:48px;border-radius:var(--r-m);background:var(--night-2)!important;box-shadow:inset 0 0 0 2px var(--night-line);font-weight:700;font-size:16px}
+.score{display:grid;grid-template-columns:1fr 62px 1fr;height:48px}
+.scarf{position:relative;display:flex;align-items:center;gap:8px;padding:0 9px;overflow:hidden}
+.scarf b{font:800 34px/1 var(--shout);font-stretch:condensed}
+.scarf span{font-weight:700;font-size:15px;line-height:1.05}
+.scarf.you{background:repeating-linear-gradient(90deg,#0000 0 5px,#0000000e 5px 6px),var(--you);color:var(--you-ink);border-radius:var(--r-s) 0 0 var(--r-s)}
+.scarf.rival{background:repeating-linear-gradient(90deg,#0000 0 5px,#ffffff14 5px 6px),var(--rival);color:#fff;flex-direction:row-reverse;text-align:right;border-radius:0 var(--r-s) var(--r-s) 0}
+/* tassels */
+.scarf:after{content:"";position:absolute;top:0;bottom:0;width:5px;background:repeating-linear-gradient(0deg,#ffffffd9 0 3px,#0000 3px 6px)}
+.scarf.you:after{left:0}.scarf.rival:after{right:0}
+.scarf.you{padding-left:12px}.scarf.rival{padding-right:12px}
+.board{background:#05080E;border:2px solid #38465C;border-width:2px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+.board b{font:800 28px/1 var(--shout);font-stretch:condensed;color:var(--led)}
+.board s{position:absolute;left:5px;right:5px;bottom:4px;height:4px;border-radius:2px;background:#26303f;overflow:hidden}
+.board s:after{content:"";display:block;height:100%;width:var(--t,70%);background:var(--led)}
+.board.low b{color:var(--led-low)}.board.low s:after{background:var(--led-low)}
+
+/* ---- one line: my job now, and where we are in the match ---- */
+.job{display:flex;align-items:center;gap:8px;padding:0 var(--side) 6px;flex:none;font-size:16px;white-space:nowrap}
+.job .role{font:800 19px/26px var(--shout);font-stretch:condensed;background:var(--you);color:var(--you-ink);padding:0 10px;border-radius:var(--r-s)}
+.job .role.def{background:#fff;color:var(--ink)}
+.job .where{margin-left:auto;color:#C8D6EA}
+.steps{display:flex;gap:3px;font-size:15px}
+.steps i{padding:4px 7px;border-radius:4px;background:var(--night-2);color:#C8D6EA}
+.steps i.on{background:#fff;color:var(--ink)}
+
+/* ---- the scene and the dock ---- */
+.stage{position:relative;flex:1;overflow:hidden;min-height:0}
+.stage>canvas{position:absolute;inset:0;width:100%;height:100%}
+.dock{flex:none;padding:8px var(--side) calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:var(--gap);background:var(--night)}
+.ask{font-size:17px;font-weight:700;line-height:1.15}
+.lock{display:block;width:100%;min-height:54px;border-radius:var(--r-m);background:var(--you)!important;color:var(--you-ink)!important;box-shadow:0 5px 0 var(--you-d);font:800 25px/1 var(--shout)!important;font-stretch:condensed!important;margin-bottom:5px!important}
+.lock:active{transform:translateY(4px);box-shadow:0 1px 0 var(--you-d)}
+.lock:disabled{background:var(--night-3)!important;color:#B9C8DE!important;box-shadow:0 5px 0 #13233f}
+.lock.wait{background:var(--night-2)!important;color:#fff!important;box-shadow:inset 0 0 0 2px var(--you)}
+.plain{min-height:50px;border-radius:var(--r-m);background:var(--night-2)!important;box-shadow:inset 0 0 0 2px var(--night-line);font-weight:700;font-size:18px;width:100%}
+
+/* result words */
+.res{display:flex;align-items:center;justify-content:center;gap:4px;border-radius:5px;font-weight:700;font-size:15px;line-height:1.05;text-align:center}
+.res.good{background:var(--good-bg);color:#075227}.res.mid{background:var(--mid-bg);color:#5E3700}.res.bad{background:var(--bad-bg);color:#8C1420}
+.res span:before{font-size:10px;margin-right:3px;vertical-align:1px}.res.good span:before{content:"\25B2"}.res.bad span:before{content:"\25BC"}.res.mid span:before{content:"\25A0"}
+
+/* ---- start: five match tickets ---- */
+.start{flex:1;display:flex;flex-direction:column;position:relative}
+.start>canvas{position:absolute;inset:0;width:100%;height:100%}
+.title{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:6px 14px;min-height:92px}
+.title h1{margin:0;font:800 clamp(50px,16cqw,74px)/.86 var(--shout);font-stretch:condensed;color:#fff;text-transform:uppercase;text-shadow:0 4px 0 #000a}
+.title p{margin:6px 0 0;font-size:17px;font-weight:700;padding:3px 10px;background:var(--you);color:var(--you-ink);border-radius:var(--r-s)}
+.title .hud-btn{position:absolute;right:8px;top:8px}
+.tickets{position:relative;display:flex;flex-direction:column;gap:7px;padding:0 var(--side)}
+.ticket{display:grid;grid-template-columns:78px 1fr auto;align-items:center;width:100%;height:var(--ticket,76px);text-align:left;color:var(--ink)!important;background:var(--card)!important;border-radius:var(--r-s);position:relative;
+  -webkit-mask:radial-gradient(circle 6px at 78px 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 6px at 78px 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 6px at 78px 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 6px at 78px 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.ticket canvas{width:78px;height:100%;border-right:2px dashed #fff}
+.ticket div{padding:0 6px 0 12px}
+.ticket b{display:block;font:800 24px/1 var(--shout);font-stretch:condensed}
+.ticket span{display:block;margin-top:4px;font-size:16px;line-height:1.1;color:var(--ink-2)}
+.ticket em{padding-right:12px;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.ticket:active{transform:translateY(2px)}
+.level{position:relative;display:flex;gap:6px;padding:9px var(--side) calc(10px + env(safe-area-inset-bottom));align-items:center}
+.level span{font-weight:700;padding-right:4px}
+.seg{flex:1;min-height:48px;border-radius:var(--r-m);background:var(--night-2)!important;box-shadow:inset 0 0 0 2px var(--night-line);font-weight:700;font-size:18px}
+.seg[aria-pressed=true]{background:#fff!important;color:var(--ink)!important;box-shadow:none}
+
+/* ---- the matrix: my three options down, their three across. Build-Up and The Gaffer ----
+   Read down a column: what if I do this. Read across a row: what if they do that. */
+.matrix{display:grid;grid-template-columns:68px repeat(3,1fr);gap:0 5px;--mh:66px;--mr:36px}
+.matrix.gaffer{--mh:28px;--mr:29px}
+.theirs{padding-top:var(--mh)}
+.theirs .pip{min-width:22px;padding:0 4px}
+.theirs p{margin:0;height:var(--mr);display:flex;align-items:center;justify-content:space-between;gap:2px;font-size:14px;line-height:1;color:#fff}
+.option{background:var(--card)!important;color:var(--ink)!important;border-radius:var(--r-m);padding:0 3px 3px!important;text-align:center;position:relative;display:block}
+.option header{height:var(--mh);display:grid;align-content:center;justify-items:center;gap:4px}
+.option h3{margin:0;font:800 17px/1 var(--shout);font-stretch:condensed}
+.option header span{font-size:15px}
+.option .res,.option .bars{height:calc(var(--mr) - 3px);margin-bottom:3px}
+.option .res em{font-size:14px;display:block;font-weight:600}
+.option.on{box-shadow:0 0 0 4px var(--you);background:#FFF9DC!important}
+.option .tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:#fff;box-shadow:0 0 0 2px var(--ink);border-radius:20px;padding:1px 9px;font-size:14px!important;font-weight:700;white-space:nowrap}
+.pip{display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 5px;border-radius:5px;font:800 18px/1 var(--shout);font-stretch:condensed}
+.pip.you{background:var(--you);color:var(--you-ink)}.pip.rival{background:var(--rival);color:#fff}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:2px;border-radius:5px}
+.bars .pip{height:auto;min-width:0;padding:0;font-size:17px}.bars .goal{font-size:15px;outline:2px solid var(--ink);outline-offset:-2px}
+.bars.best{background:#8FDCA6}.bars.worst{background:#F2A7A2}
+.note{font-size:14px;font-weight:700;color:#C8D6EA;margin-bottom:-6px;text-align:right}
+/* what the rival really did, newest first */
+.sofar{display:flex;align-items:center;gap:4px;font-size:15px;font-weight:700;color:#C8D6EA;min-height:26px;white-space:nowrap}
+.sofar i{background:var(--rival);color:#fff;border-radius:5px;padding:4px 6px}.sofar i+i{opacity:.82}
+.facts{position:absolute;left:8px;top:6px;display:flex;gap:5px}.facts span{background:#0C1B33e6;border-radius:var(--r-s);padding:4px 8px;font-size:15px;font-weight:700}
+.facts .you{background:var(--you);color:var(--you-ink)}
+
+/* ---- B. Twelve Yards: the goal is the control ---- */
+.goalwrap{position:absolute;left:14px;right:14px;top:var(--goal-top,40px);height:clamp(168px,60%,290px)}
+.goalgrid{position:absolute;inset:0;display:grid;grid-template:1fr 1fr/repeat(3,1fr)}
+.spot{position:relative;display:grid!important;place-items:center;align-content:center;gap:2px;box-shadow:inset 0 0 0 1px #ffffff66}
+.spot b{font:800 40px/1 var(--shout);font-stretch:condensed;color:#fff;text-shadow:0 2px 0 #000b,0 0 8px #000b}
+.spot small{font-size:15px;font-weight:700;padding:1px 7px;border-radius:5px;background:#0C1B33e6;color:#fff;white-space:nowrap}
+.spot.on{box-shadow:inset 0 0 0 5px var(--you);background:#FFD21E33}
+.spot.saves{background:#7A3DE0b8}.spot.saves small{background:#fff;color:var(--rival-d)}
+.spot.clear small{background:var(--good-bg);color:#075227}
+.spot .reach{position:absolute;right:4px;top:4px;font-size:16px;height:22px;min-width:24px}
+.key{display:flex;gap:6px;align-items:center}.key .pip{font-size:15px;height:20px;min-width:22px}
+.takers{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.taker{background:var(--card)!important;color:var(--ink)!important;border-radius:var(--r-s);padding:4px!important;font-size:15px!important;font-weight:700!important;text-align:center}
+.taker canvas{width:100%;height:52px;border-radius:4px;display:block;margin-bottom:3px}
+.taker.on{box-shadow:0 0 0 4px var(--you);background:#FFF9DC!important}
+.shape{background:var(--card)!important;color:var(--ink)!important;border-radius:var(--r-m);padding:6px!important;display:flex;flex-direction:column;gap:5px;text-align:center}
+.shape canvas{width:100%;flex:1;min-height:0;border-radius:6px}.shape b{font:800 26px/1 var(--shout);font-stretch:condensed}.shape span{font-size:15px;line-height:1.1}
+.shape.on{box-shadow:0 0 0 4px var(--you);background:#FFF9DC!important}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sticker{background:var(--card);color:var(--ink);border-radius:var(--r-m);padding:6px;display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center}
+.sticker canvas{width:62px;height:78px;border-radius:5px;background:var(--grass)}
+.sticker b{display:block;font:800 19px/1 var(--shout);font-stretch:condensed}
+.sticker span{display:block;font-size:15px;line-height:1.15;color:var(--ink-2);margin-top:3px}
+.habit{background:var(--card);color:var(--ink);border-radius:var(--r-m);padding:6px 8px}
+.habit p{margin:0 0 4px;font-size:15px;line-height:1.1;font-weight:700}
+.mini{display:grid;grid-template:1fr 1fr/repeat(3,1fr);height:58px;border:3px solid var(--ink);border-bottom-width:1px;gap:1px;background:var(--edge)}
+.mini i{background:#fff;display:grid;place-items:center;font:800 17px/1 var(--shout);font-stretch:condensed}
+.mini i.hit{background:var(--rival);color:#fff}
+
+/* ---- C. The Gaffer: touchline tactics board ---- */
+.pressure{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 var(--side) 6px;flex:none}
+.pbar{height:36px;border-radius:var(--r-s);background:#05080E;position:relative;overflow:hidden;display:flex;align-items:center;padding:0 8px;font-weight:700;font-size:15px;justify-content:space-between;box-shadow:inset 0 0 0 2px #38465C}
+.pbar:before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc(var(--p) - 2px);background:var(--c);border-radius:4px}
+.pbar.rival:before{left:auto;right:2px}
+.pbar>*{position:relative;text-shadow:0 1px 3px #000,0 0 2px #000}
+.lines{position:absolute;inset:0;display:grid;grid-template-rows:repeat(3,1fr)}
+.line{display:grid;grid-template-columns:1fr 54px 1fr;align-items:center;padding:0 8px}
+.unit{display:flex;align-items:center;gap:7px}.unit.r{flex-direction:row-reverse;text-align:right}
+.unit .pip{height:36px;min-width:36px;font-size:25px}
+.unit p{margin:0;font-size:15px;font-weight:700;line-height:1.1;text-shadow:0 1px 2px #0009}
+.unit p em{display:block;font-weight:600;font-size:14px}
+.legs{display:flex;gap:2px;margin-top:2px}.unit.r .legs{flex-direction:row-reverse}
+.legs i{width:10px;height:9px;border-radius:2px;background:#0b2b15}.legs i.f{background:#fff}.legs.tired i.f{background:#FF9B7A}
+.edge{justify-self:center;font-size:14px;font-weight:700;text-align:center;line-height:1.05;background:#0C1B33e6;border-radius:var(--r-s);padding:4px 5px;width:50px}
+.edge.you{background:var(--you);color:var(--you-ink)}.edge.rival{background:var(--rival)}
+.changes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.change{background:#05080E!important;border-radius:var(--r-s);min-height:60px;display:grid!important;align-content:center;justify-items:center;gap:3px;font-size:14px!important;line-height:1.05!important;font-weight:700!important;box-shadow:inset 0 0 0 2px #38465C;text-align:center}
+.change b{font:800 19px/1 var(--shout);font-stretch:condensed;color:var(--led)}
+.change b .in{color:#6DF08B}
+.change.on{box-shadow:inset 0 0 0 4px var(--you)}
+.sub{display:flex;justify-content:space-between;font-size:15px;font-weight:700;color:#C8D6EA;margin-bottom:-4px}
+
+/* ---- D. Deadline Day: one player between two clubs ---- */
+.queue{display:flex;gap:4px;padding:0 var(--side) 6px;flex:none;align-items:stretch}
+.queue>span{font-size:14px;line-height:1.05;width:42px;color:#C8D6EA;align-self:center}
+.q{flex:1;height:42px;border-radius:5px;background:var(--night-2);display:grid;align-content:center;justify-items:center;font:800 17px/1 var(--shout);font-stretch:condensed}
+.q small{font:700 14px/1 var(--text);color:#FFE27A;margin-top:3px}
+.table{position:absolute;inset:0;display:grid;grid-template-columns:1fr minmax(132px,40%) 1fr;gap:6px;padding:4px var(--side) 6px;align-items:stretch}
+.club{border-radius:var(--r-m);padding:7px 6px;background:#0C1B33e0;display:flex;flex-direction:column;gap:5px;text-align:center;border-top:6px solid var(--you)}
+.club.rival{border-color:var(--rival)}
+.club .money{font:800 38px/1 var(--shout);font-stretch:condensed;color:var(--you)}.club.rival .money{color:var(--rival-l)}
+.club small{font-size:14px;font-weight:700;line-height:1.05}
+.club ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.club li{background:#fff;color:var(--ink);border-radius:4px;font-size:15px;font-weight:700;padding:3px 5px;display:flex;justify-content:space-between}
+.sale{background:#fff;border-radius:var(--r-m);padding:6px;display:flex;flex-direction:column;color:var(--ink);text-align:center;transform:rotate(-1.2deg);box-shadow:0 6px 0 #0006}
+.sale canvas{flex:1;width:100%;min-height:0;border-radius:6px}
+.sale h2{margin:6px 0 0;font:800 25px/1 var(--shout);font-stretch:condensed}
+.sale .stars{font-size:19px;color:#A86F00;letter-spacing:1px;line-height:1.1}
+.sale p{margin:0;font-size:15px;font-weight:700}
+.whatif{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.wi{border-radius:var(--r-s);background:var(--card);color:var(--ink);text-align:center;padding:5px 3px;font-size:15px;line-height:1.1}
+.wi b{display:block;font:800 28px/1 var(--shout);font-stretch:condensed}
+.wi.you{background:var(--you)}.wi.rival{background:var(--rival);color:#fff}
+.chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.chip{height:48px;border-radius:9px;background:#fff!important;box-shadow:inset 0 -4px 0 var(--edge);font:800 24px/1 var(--shout)!important;font-stretch:condensed!important;color:var(--ink)!important}
+.chip.on{background:var(--you)!important;box-shadow:0 0 0 3px #fff}
+.chip:disabled{color:#8FA3C2!important;background:var(--night-2)!important;box-shadow:none}
+.bidrow{display:grid;grid-template-columns:54px 1fr 54px;gap:8px}.bidrow .plain{font:800 30px/1 var(--shout);min-height:54px;height:54px}
+
+/* ---- E. Overload: the pitch is the board ---- */
+.pitchboard{position:absolute;inset:0 8px 0;display:grid;grid-template:1fr 1fr/repeat(3,1fr)}
+.zone{position:relative}
+.zone .count{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;font-size:15px;font-weight:700;white-space:nowrap}
+.zone.top .count{top:20px}.zone.bot .count{bottom:20px}
+.zone .flag{position:absolute;left:4px;right:4px;border-radius:5px;padding:4px 2px;text-align:center;font-size:15px;line-height:1.05;font-weight:700;background:#0C1B33e6}
+.zone.top .flag,.zone.top .step{top:50px}.zone.bot .flag,.zone.bot .step{bottom:50px}
+.flag.quiet{background:#0C1B33b0!important;box-shadow:inset 0 0 0 2px var(--rival-l)}
+.dots{display:inline-flex;gap:4px;margin-left:6px;vertical-align:-1px}.dots i{width:12px;height:12px;border-radius:50%;background:#fff}.dots i.o{background:#0000;box-shadow:inset 0 0 0 2px #7f95b8}
+.flag.you{background:var(--you)!important;color:var(--you-ink)}.flag.rival{background:var(--rival)!important;color:#fff}
+.zone.go{box-shadow:inset 0 0 0 4px #fff;border-radius:var(--r-m);background:#ffffff1f}
+.zone.go.picked{box-shadow:inset 0 0 0 5px var(--you)}
+.zone .step{position:absolute;left:4px;right:4px;background:#fff;color:var(--ink);border-radius:5px;padding:4px 2px;text-align:center;line-height:1.05;font-size:15px;font-weight:700;white-space:nowrap}
+.bandlabel{position:absolute;left:0;right:0;text-align:center;font-size:15px;font-weight:700;pointer-events:none}
+.pair{display:grid;grid-template-columns:104px 1fr;gap:8px}
+
+/* ---- reveal: two calls, one shout, one reason ---- */
+.calls{position:absolute;left:8px;right:8px;top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;z-index:2}
+.call{border-radius:var(--r-m);padding:7px 10px 8px;font-size:15px;font-weight:700;line-height:1.1}
+.call b{display:block;font:800 23px/1 var(--shout);font-stretch:condensed;margin-top:2px}
+.call.you{background:var(--you);color:var(--you-ink)}.call.rival{background:var(--rival);text-align:right}
+.shoutout{position:absolute;left:0;right:0;bottom:12px;text-align:center;z-index:2;padding:0 10px}
+.shoutout b{display:inline-block;font:800 var(--s,58px)/.95 var(--shout);font-stretch:condensed;text-transform:uppercase;color:var(--c,#fff);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;transform:rotate(-3deg);transform-origin:50% 100%}
+.why{padding:10px 14px;background:var(--card);color:var(--ink);font-size:18px;line-height:1.2;font-weight:600;border-radius:var(--r-m);text-align:center}
+.why b{font-weight:800}
+
+/* ---- full-screen states ---- */
+.goalshow{position:absolute;inset:0;z-index:5}
+.goalshow canvas{position:absolute;inset:0;width:100%;height:100%}
+.goalshow h1{position:absolute;left:0;right:0;top:15%;margin:0;text-align:center;font:800 clamp(96px,34cqw,150px)/.8 var(--shout);font-stretch:condensed;color:var(--c);-webkit-text-stroke:14px var(--ink);paint-order:stroke fill;transform:rotate(-5deg)}
+.goalshow.theirs-goal h1{font-size:clamp(70px,24cqw,104px);transform:none;-webkit-text-stroke-width:11px}
+.goalshow p{position:absolute;left:8px;right:8px;bottom:14px;margin:0;background:var(--c);color:var(--ci);border-radius:var(--r-m);padding:10px;text-align:center;font-size:19px;font-weight:700}
+.goalshow p b{display:block;font:800 34px/1 var(--shout);font-stretch:condensed;margin-bottom:4px}
+.phase{position:absolute;left:14px;right:14px;top:50%;transform:translateY(-50%);background:var(--card);color:var(--ink);border-radius:var(--r-m);padding:20px 16px;text-align:center;font-size:19px}
+.phase h1{margin:0 0 6px;font:800 60px/1 var(--shout);font-stretch:condensed}.phase p{margin:6px 0 0}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);color:var(--ink);border-radius:var(--r-l) var(--r-l) 0 0;padding:18px 14px calc(14px + env(safe-area-inset-bottom));z-index:6;display:grid;gap:10px;font-size:18px}
+.sheet h2{margin:0;font:800 32px/1 var(--shout);font-stretch:condensed}
+.sheet p{margin:0;line-height:1.25}
+.sheet .plain{background:var(--card-2)!important;color:var(--ink);box-shadow:none}
+.sheet .leave{background:var(--bad)!important;color:#fff}
+.veil{position:absolute;inset:0;background:#050b16b8;z-index:6}
+.how{display:grid;grid-template-columns:1fr;gap:8px}
+.how li{list-style:none;display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;line-height:1.2}
+.how li b{width:40px;height:40px;border-radius:50%;background:var(--you);display:grid;place-items:center;font:800 24px/1 var(--shout)}
+.final{position:relative;z-index:2;text-align:center;padding:14px 14px 0}
+.final h1{margin:0;font:800 clamp(58px,20cqw,86px)/.9 var(--shout);font-stretch:condensed;color:var(--you);-webkit-text-stroke:10px var(--ink);paint-order:stroke fill}
+.final .fs{font:800 84px/1 var(--shout);font-stretch:condensed;display:flex;justify-content:center;gap:14px;align-items:center}
+.final .fs i{padding:4px 18px;border-radius:var(--r-m);background:var(--you);color:var(--you-ink)}.final .fs i+i{background:var(--rival);color:#fff}
+.story{background:var(--card);color:var(--ink);border-radius:var(--r-m);padding:10px 12px;display:grid;gap:6px;font-size:17px;line-height:1.2;text-align:left}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:1;min-height:0}
+.pick{background:var(--card)!important;color:var(--ink)!important;border-radius:var(--r-m);padding:6px!important;display:flex;flex-direction:column;gap:3px;text-align:center}
+.pick canvas{width:100%;flex:1;min-height:0;border-radius:6px}
+.pick b{font:800 20px/1 var(--shout);font-stretch:condensed}.pick .n{font-size:38px}
+.pick span{font-size:15px;line-height:1.1}
+.pick .fav{background:var(--card-2);border-radius:5px;padding:4px 2px;font-weight:700}
+.pick.on{box-shadow:0 0 0 4px var(--you);background:#FFF9DC!important}
+@media (prefers-reduced-motion:reduce){.game *{animation:none!important;transition:none!important}}

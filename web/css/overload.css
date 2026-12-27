@@ -1,0 +1,15 @@
+/* Styles for overload only. The board itself is drawn on the canvas; these are its buttons and the dock. */
+.v-overload .pitchboard{touch-action:none}
+.v-overload .zone{cursor:pointer}
+.v-overload .zone.go{background:none}
+.v-overload .stage.locked .zone{opacity:.7}
+.v-overload .job .left{font-size:15px}
+.v-overload .ask{height:40px;overflow:hidden}
+.v-overload .sofar{height:28px;gap:4px}
+.v-overload .sofar .ch{width:38px;height:28px;padding:0;display:grid;place-items:center;font-size:14px}
+.v-overload .sofar svg{width:38px;height:28px;display:block}
+.v-overload .pair .plain.on{background:var(--you)!important;color:var(--you-ink);box-shadow:none}
+.v-overload .shoutout{bottom:auto;transform:translateY(-50%)}
+.v-overload .say-low .shoutout{top:calc(82px + (100% - 82px)*.76)}
+.v-overload .say-high .shoutout{top:calc(82px + (100% - 82px)*.25)}
+.v-overload .say-mid .shoutout{top:calc(82px + (100% - 82px)*.5)}
