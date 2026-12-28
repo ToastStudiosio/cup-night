@@ -9,10 +9,15 @@ export const SPOT_NAMES = ['High left', 'High centre', 'High right', 'Low left',
 const ALL = [0, 1, 2, 3, 4, 5];
 
 export const config = {
-  kicks: 5, suddenDeath: 10, maxTimeouts: 3, maxTimeoutsTotal: 5,
+  kicks: 5, suddenDeath: 10, // the cap on golden goal rounds, a safety net
+  maxTimeouts: 3, maxTimeoutsTotal: 5,
   clock: { practice: 20, kick: 12 },
   deck: null, // 0 to 99 forces a deck
+  first: null, // 0 or 1 forces the toss
 };
+
+/** Who shoots first in rounds 1 to 5. Its own stream, so it says nothing about the deck. */
+export const toss = (seed) => (rng((seed ^ 0x3c6ef372) >>> 0)() < 0.5 ? 0 : 1);
 
 /** Directly beside, above or below. Never diagonal. */
 export const nextTo = (a, b) => Math.abs(Math.floor(a / 3) - Math.floor(b / 3)) + Math.abs((a % 3) - (b % 3)) === 1;
@@ -30,11 +35,13 @@ export function create({ seed = 1, config: over } = {}) {
   s.deck = s.config.deck ?? Math.floor(rng(seed)() * DECKS.length);
   s.reach = DECKS[s.deck].reach.slice();
   s.takers = clone(DECKS[s.deck].takers);
-  Object.assign(s, { secrets: [null, null], round: 0, second: false, kicker: 0, kicksTaken: [0, 0], exactSaves: [0, 0] });
+  Object.assign(s, { secrets: [null, null], round: 0, second: false, first: null, kicker: null, kicksTaken: [0, 0], exactSaves: [0, 0] });
   return s;
 }
 
 const takerOf = (s) => s.round % s.takers.length;
+/** The winner of the toss in every normal round, the other side in every golden goal round. */
+const starts = (s) => (s.round < s.config.kicks ? s.first : 1 - s.first);
 const indexOfMax = (a) => a.indexOf(Math.max(...a));
 
 export function legal(s) {
@@ -53,8 +60,10 @@ function play(s, choices, events, timeouts) {
   if (s.phase === 'practice') {
     s.secrets = clone(choices);
     s.phase = 'kick';
+    s.first = s.config.first ?? toss(s.seed);
+    s.kicker = s.first;
     // Says nothing about the picks, and nothing about a timeout: the default pick is public knowledge.
-    events.push({ type: 'practice_done' }, { type: 'next_kick', kicker: 0, taker: 0, round: 0, sudden: false });
+    events.push({ type: 'practice_done' }, { type: 'toss', first: s.first }, { type: 'next_kick', kicker: s.kicker, taker: 0, round: 0, sudden: false });
     return;
   }
   const c = s.config, k = s.kicker, g = 1 - k, taker = takerOf(s), spot = choices[k], dive = choices[g];
@@ -73,7 +82,7 @@ function play(s, choices, events, timeouts) {
   if (!sudden) {
     const left = s.kicksTaken.map((n) => c.kicks - n);
     if (x > y + left[1] || y > x + left[0]) return end(winner, left[0] + left[1] ? 'early' : 'goals');
-  } else if (s.second && x !== y) return end(winner, 'sudden_death');
+  } else if (s.second && x !== y) return end(winner, 'golden_goal');
   if (!s.second) { s.second = true; s.kicker = g; } else {
     s.round++;
     if (s.round >= c.kicks + c.suddenDeath) {
@@ -81,7 +90,7 @@ function play(s, choices, events, timeouts) {
       return end(a === b ? null : a > b ? 0 : 1, a === b ? 'draw' : 'saves');
     }
     s.second = false;
-    s.kicker = s.round % 2;
+    s.kicker = starts(s);
     if (s.round === c.kicks) events.push({ type: 'extra_time', sudden: true, rounds: c.suddenDeath, first: s.kicker, score: s.score.slice() });
   }
   events.push({ type: 'next_kick', kicker: s.kicker, taker: takerOf(s), round: s.round, sudden: s.round >= c.kicks });
@@ -95,7 +104,7 @@ export const leave = (s, seat) => leaveWith(s, seat, reveal);
 export function getPlayerView(s, seat) {
   const kicking = s.kicker === seat, practice = s.phase === 'practice';
   return {
-    ...baseView(game, s, seat), role: practice ? 'practice' : kicking ? 'kick' : 'keep', kicker: s.kicker,
+    ...baseView(game, s, seat), ...(practice && { config: { ...s.config, first: null } }), role: practice ? 'practice' : kicking ? 'kick' : 'keep', first: s.first, kicker: s.kicker, // both null until the toss
     takers: clone(s.takers), reach: s.reach.slice(), taker: takerOf(s), round: s.round, sudden: s.round >= s.config.kicks,
     kicksLeft: s.kicksTaken.map((n) => Math.max(0, s.config.kicks - n)), exactSaves: s.exactSaves.slice(),
     mySecret: clone(s.secrets[seat]), rivalHasSecret: !practice,
@@ -131,7 +140,8 @@ export function caption(e, seat) {
     return `${SPOT_NAMES[e.spot]}, dive ${SPOT_NAMES[e.dive].toLowerCase()}. ${why}`;
   }
   if (e.type === 'practice_done') return 'Both sides have a practised spot';
+  if (e.type === 'toss') return `${who(e.first, seat)} won the toss. ${who(e.first, seat)} shoot first`;
   if (e.type === 'next_kick') return `${who(e.kicker, seat)} kick. Taker ${e.taker + 1}`;
-  if (e.type === 'extra_time') return `Sudden death. One kick each, up to ${e.rounds} rounds`;
+  if (e.type === 'extra_time') return `Golden goal. ${who(e.first, seat)} shot second, so now ${who(e.first, seat).toLowerCase()} shoot first`;
   return commonCaption(e, seat);
 }

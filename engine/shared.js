@@ -178,8 +178,8 @@ export const lastSix = (list) => list.slice(-6).reverse();
 // ---- captions ----
 
 export const HOW = {
-  goals: 'More goals', early: 'Too far ahead to be caught', extra_time: 'Settled in extra time', sudden_death: 'Settled in sudden death',
-  reads: 'Level on goals. More right reads in defence', saves: 'Level after sudden death. More exact saves',
+  goals: 'More goals', early: 'Too far ahead to be caught', extra_time: 'Settled in extra time', golden_goal: 'Settled in golden goal',
+  reads: 'Level on goals. More right reads in defence', saves: 'Level after golden goal. More exact saves',
   bar: 'Level after extra time. Fuller Pressure bar', midfield: 'Level on goals. More midfield stars',
   stars: 'Level on goals and midfield. More stars playing', money: 'Level on everything else. More money left',
   open_lanes: 'Level after extra time. More open lanes made', timeouts: 'Too many timeouts', left: 'A player left the match',

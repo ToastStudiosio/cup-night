@@ -48,7 +48,7 @@ export async function runMatch({ variant, engine, level, seed, seat, ui, test = 
       const think = ui.sleep(test.botDelay ?? 1200 + r() * 2300), choosing = rival.choose(look(state, them));
       const mine = await ui.pick({ view, turn, seconds: (turn.seconds ?? view.clock) * factor, auto: helper && helper.choose(view) });
       ui.waiting(mine);
-      const [their] = await ui.live(Promise.all([choosing, think, mine.timedOut ? ui.sleep(2200) : mine.rang ? ui.sleep(1600) : null]));
+      const [their] = await ui.live(Promise.all([choosing, think, mine.timedOut ? ui.sleep(variant.missPause ?? 2200) : mine.rang ? ui.sleep(1600) : null]));
       const timeouts = [false, false]; timeouts[me] = mine.timedOut;
       const c = []; c[me] = mine.choice; c[them] = their;
       let o = engine.resolve(state, c[0], c[1], { timeouts });

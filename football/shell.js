@@ -1,6 +1,6 @@
 /* THE SHELL. The frame every game shares and everything around a game: menu, how-to, clock, choice, waiting, sheets, result.
    match.js decides what happens next; this file shows it. A game plugs in through the contract in README.md. */
-import { GAMES, load } from './games/index.js';
+import { GAMES, load, playable } from './games/index.js';
 import { runMatch, Left } from './match.js';
 import { el, icon, pic, third, solo } from './cards.js';
 import { Scene } from './pitch.js';
@@ -49,9 +49,10 @@ function button(text, off = false) { let b = F.act.querySelector('.btn'); if (te
 const live = (p) => { const s = abort.signal; if (s.aborted) return Promise.reject(new Left()); return new Promise((ok, no) => { const out = () => no(new Left()); s.addEventListener('abort', out, { once: true }); Promise.resolve(p).then((v) => { s.removeEventListener('abort', out); ok(v); }, no); }); };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms / SPEED));
 const stopTap = (e) => { e.stopImmediatePropagation(); e.preventDefault(); };
-document.addEventListener('pointerdown', (e) => { const ok = gate.down(e.clientX, e.clientY); if (skip && e.target instanceof Element && F.stage && !e.target.closest('.bug, .veil')) skip(); else if (!ok && !skip) e.stopImmediatePropagation(); }, true);
+const onBar = (e) => e.target instanceof Element && !!e.target.closest('.bug > button'); // Exit and "?" stand still and choose nothing: they always answer
+document.addEventListener('pointerdown', (e) => { const ok = gate.down(e.clientX, e.clientY); if (skip && e.target instanceof Element && F.stage && !e.target.closest('.bug, .veil')) skip(); else if (!ok && !skip && !onBar(e)) e.stopImmediatePropagation(); }, true);
 /* A tap meant for the last screen does nothing on this one (turn.js, tapGate). Keys and scripts (detail 0) are not taps. */
-document.addEventListener('click', (e) => { if (e.detail !== 0 && !gate.click()) stopTap(e); }, true);
+document.addEventListener('click', (e) => { if (e.detail !== 0 && !gate.click() && !onBar(e)) stopTap(e); }, true);
 /** Wait. A tap ends it, once `min` has passed. */
 const wait = (ms, { min = 0 } = {}) => live(new Promise((ok) => { const t0 = performance.now(), end = () => { clearInterval(id); if (skip === tap) skip = null; ok(); }, tap = () => { if ((performance.now() - t0) * SPEED >= min) end(); }, id = setInterval(() => { if ((performance.now() - t0) * SPEED >= ms) end(); }, 16); skip = tap; }));
 /** Let the picture play for ms of its own time. A tap jumps to the end, after `min`. With less motion it is there at once. */
@@ -88,30 +89,31 @@ const ui = {
   live, sleep,
   async begin(view, again) {
     buildFrame(); score(...relative(view)); moment('First|match'); snd.match(true); cur.view = view;
-    if (!TEST.auto && !again && mem.get(`how-${cur.game.id}`, '') !== 'seen') { await live(howScreen()); mem.set(`how-${cur.game.id}`, 'seen'); }
+    const seen = `how-${cur.game.howKey ?? cur.game.id}`; if (!TEST.auto && !again && mem.get(seen, '') !== 'seen') { await live(cur.game.first ? cur.game.first(ctx0({ view })) : howScreen()); mem.set(seen, 'seen'); }
     snd.play('start'); cur.begun = true; base.clear(); await cur.game.begin?.(ctx0({ view }));
   },
   /** Resolves { choice, timedOut }. */
   pick({ view, turn, seconds, auto }) {
     cur.view = view; base.clear(); noClock(); score(...relative(view)); if (TEST.clock) seconds = TEST.clock; if (cur.resume) { seconds = Math.min(seconds, Math.max(10, cur.resume)); cur.resume = null; } F.last = lastMiss(view);
     return live(new Promise((ok, no) => {
-      let said = null, stopClock = () => {}; const { signal } = abort, prompt = turn.prompt ?? 'Pick one';
+      let said = null, stopClock = () => {}; const { signal } = abort, one = !!cur.game.oneTap, prompt = turn.prompt ?? 'Pick one'; // oneTap: the game's own cards play at once, there is no button
       const finish = (c, timedOut, rang) => {
         stopClock(); F.last = false; cur.left = null; signal.removeEventListener('abort', kill); for (const n of [F.stage, F.dock, F.act]) n.classList.add('locked'); F.dock.classList.add('dim');
-        if (!timedOut) { snd.play('lock'); buzz(18); } try { cur.game.locked?.(ctx, c, timedOut); } catch (e) { console.error(e); } ok({ choice: c, timedOut, rang });
+        if (!timedOut && !one) { snd.play('lock'); buzz(18); } try { cur.game.locked?.(ctx, c, timedOut); } catch (e) { console.error(e); } ok({ choice: c, timedOut, rang });
       };
       const kill = () => turnChoice.stop();
-      const turnChoice = chooser({ fallback: view.default, done: finish, paint({ picked, ready, label, sound }) { button(picked ? label || 'Go' : prompt, !ready); if (sound) { snd.play('tap'); buzz(6); } } });
+      const turnChoice = chooser({ fallback: view.default, done: finish, paint({ picked, ready, label, sound }) { if (one) return; button(picked ? label || 'Go' : prompt, !ready); if (sound) { snd.play('tap'); buzz(6); } } });
       const ctx = ctx0({ view, turn, select: turnChoice.select, commit: turnChoice.commit, get choice() { return turnChoice.choice; }, get over() { return turnChoice.over; }, lockIn() {} }); // only the button locks: a second tap on a chosen card does nothing (games/deadline-plan.js still calls this)
-      F.act.classList.remove('locked'); button(prompt, true);
-      stopClock = countdown(seconds, { signal, paint: (left) => { cur.left = left; const n = clockFace(left, seconds); if (n <= 5 && n > 0 && n !== said) { said = n; snd.play('tick'); } }, done: turnChoice.timeout });
+      F.act.classList.remove('locked'); if (!one) button(prompt, true);
+      if (!turn.free || TEST.clock) stopClock = countdown(seconds, { signal, paint: (left) => { cur.left = left; const n = cur.game.clock ? cur.game.clock(ctx, left, seconds) : clockFace(left, seconds); if (n <= 5 && n > 0 && n !== said) { said = n; snd.play('tick'); } }, done: turnChoice.timeout });
       try { cur.game.pick(ctx); } catch (e) { console.error(e); }
-      F.act.onclick = (e) => { if (e.target.closest('.btn')) turnChoice.lock(); }; room();
+      if (!one) F.act.onclick = (e) => { if (e.target.closest('.btn')) turnChoice.lock(); }; room();
       signal.addEventListener('abort', kill, { once: true }); if (auto) Promise.all([auto, sleep(1100)]).then(([c]) => { cur.game.shown?.(ctx, c); return sleep(500).then(() => turnChoice.commit(c)); }).catch(no);
       const a = $g.querySelector('.alarm'); if (a) a.hidden = false;
     }));
   },
   waiting({ timedOut, rang, choice } = {}) {
+    if (cur.game.oneTap) { if (timedOut) snd.play('groan'); return; } // its cards show it
     noClock(); const b = F.act.querySelector('.btn'); if (b) { b.innerHTML = icon('lock') + (b.classList.contains('off') ? 'Your choice is in' : `${b.innerHTML}`); b.classList.add('off'); } const v = cur.view, name = timedOut || rang ? (cur.game.say?.(v, choice) ?? '').replace(/,$/, '') : ''; // Deadline Day writes its own line
     if (timedOut) { if (cur.game.wait !== false) ask('Time up', `${name ? `${name} was chosen for you.` : 'It was chosen for you.'}${lastMiss(v, 1) ? ' <b class="warn">One more and you lose the match.</b>' : ''}`); else if (lastMiss(v, 1)) F.top.append(el('<p class="lastone">Time up. One more and you lose the match.</p>')); snd.play('groan'); }
     else if (cur.game.wait !== false) ask(rang ? 'Time up' : 'Your choice is in', rang ? `${name ? `${name}, as you marked.` : 'Your pick was sent.'} That is not a miss.` : 'Waiting for your rival. They cannot see it.');
@@ -146,14 +148,14 @@ function leaveSheet() {
 const SETS = [['Sound', () => snd.on, () => snd.toggle()], ['Vibration', () => buzzOn, () => { buzzOn = !buzzOn; mem.set('buzz', buzzOn ? '1' : '0'); }], ['Less motion', () => calm(), () => { calmSet = calm() ? '0' : '1'; mem.set('calm', calmSet); paintCalm(); }]];
 function settings(box) { SETS.forEach(([name, is, flip]) => { const b = el(`<button class="set" role="switch">${name}<i></i></button>`), p = () => { b.setAttribute('aria-checked', is()); b.lastElementChild.className = is() ? '' : 'no'; }; p(); b.onclick = () => { flip(); p(); }; box.append(b); }); }
 function helpSheet() {
-  const g = cur?.game, playing = !!abort && cur?.begun, v = sheet(`<h2>${g ? g.how.title.replace(/ in three pictures$/, '') : 'Settings'}</h2>${playing ? ALARM : ''}${g ? `<ul class="hl">${g.how.rows.map((r) => `<li><b>${r.title}</b>${r.text}</li>`).join('')}</ul>` : ''}<div class="sets"></div><div style="padding-top:10px"><button class="btn">${playing ? 'Back to the match' : 'Done'}</button></div>`);
+  const g = cur?.game, playing = !!abort && cur?.begun, v = sheet(`<h2>${g ? g.how.title.replace(/ in three pictures$/, '') : 'Settings'}</h2>${playing ? ALARM : ''}${g?.help ? g.help() : g ? `<ul class="hl">${g.how.rows.map((r) => `<li><b>${r.title}</b>${r.text}</li>`).join('')}</ul>` : ''}<div class="sets"></div><div style="padding-top:10px"><button class="btn">${playing ? 'Back to the match' : 'Done'}</button></div>`);
   settings(v.querySelector('.sets')); v.querySelector('.btn').onclick = closeSheet;
 }
 
 /* ---------------------------------------------------------------- menu, play, result */
 function menu() {
   closeSheet(); gate.change(); store.clear(); abort = null; cur = null; skip = null; F.last = false; F.ro?.disconnect(); F.scene?.stop(); F.scene = null; F.stage = null; F.clock = null; snd.match(false); snd.hush(); $g.className = 'phone'; $g.classList.toggle('calm', calm());
-  const n = el(`<div class="menu"><div class="mtop"><div><div class="h">Pick your match</div><p>One rival. No luck. Out-think them.</p></div><button data-set>Settings</button></div><div class="mlist">${GAMES.map((g) => `<button class="mg ${g.ready ? '' : 'soon'}" data-id="${g.id}" ${g.ready ? '' : 'disabled'}><div class="art"></div><div class="tx"><b>${g.title}</b><span>${g.line}</span><small>${g.ready ? `About ${g.minutes} min` : 'Coming'}</small></div></button>`).join('')}</div><div class="lvl"><span>Rival</span><button class="btn" data-l="easy">Easy</button><button class="btn" data-l="hard">Hard</button></div></div>`);
+  const n = el(`<div class="menu"><div class="mtop"><div><div class="h">Pick your match</div><p>Out-think one rival. No lucky goals.</p></div><button data-set>Settings</button></div><div class="mlist">${GAMES.map((g) => `<button class="mg ${g.ready ? '' : 'soon'}" data-id="${g.id}" ${g.ready ? '' : 'disabled'}><div class="art"></div><div class="tx"><b>${g.title}</b><span>${g.line}</span><small>${g.ready ? `About ${g.minutes} min` : 'Coming'}</small></div></button>`).join('')}</div><div class="lvl"><span>Rival</span><button class="btn" data-l="easy">Easy</button><button class="btn" data-l="hard">Hard</button></div></div>`);
   $g.replaceChildren(n); const paint = () => n.querySelectorAll('[data-l]').forEach((b) => { b.classList.toggle('quiet', b.dataset.l !== level); b.setAttribute('aria-pressed', b.dataset.l === level); }); paint();
   n.querySelectorAll('.mg').forEach((b, i) => Promise.resolve(GAMES[i].art(b.firstElementChild)).catch((e) => console.error(e)));
   n.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.l) { level = b.dataset.l; mem.set('level', level); snd.play('tap'); paint(); } else if ('set' in b.dataset) helpSheet(); else if (b.dataset.id) { snd.play('tap'); start(b.dataset.id, TEST.seat === 1 ? 1 : 0); } };
@@ -171,14 +173,17 @@ async function start(id, seat, saved = null) {
 }
 function result(view, id, seat) {
   store.clear(); closeSheet(); skip = null; F.last = false; noClock(); snd.match(false); const r = view.result, won = r.winner === null ? null : r.winner === seat, [a, b] = relative(view), g = cur.game; base.clear(); F.top.replaceChildren(); F.status.replaceChildren(); moment('Final'); score(a, b);
+  if (g.over) { F.act.replaceChildren(); g.over(ctx0({ view }), { won, again: () => start(id, 1 - seat), menu }); return ended(id, seat, won, a, b, r); }
   const sq = g.faces?.(ctx0({ view })) ?? { mine: ['Vask', 'Adeyo', 'Ruiz'], theirs: ['Ito', 'Kone'] }; let rows = [];
   if (r.how === 'timeouts') rows = [{ title: timeoutReason(r) + '.', text: 'Every turn has a clock. Make your choice before it runs out.' }]; else if (r.how === 'left') rows = [{ title: 'You left the match.', text: 'Leaving counts as a loss.' }];
   else try { rows = g.result(ctx0({ view, events: ui.last?.events ?? [] })) || []; } catch (e) { console.error(e); }
   F.scene?.stop(); F.scene = null; const S = base.field(); F.stage.append(el(`<div class="rtitle" role="status">${r.how === 'left' ? 'You left' : r.how === 'timeouts' && won !== null ? `${won ? 'You win' : 'You lose'}, time ran out` : won === null ? `Draw ${a}-${b}` : `You ${won ? 'win' : 'lose'} ${a}-${b}`}</div>`));
   F.dock.className = 'rwhy'; F.dock.innerHTML = `<div class="h">${won === null ? 'Why a draw' : won ? 'Why you won' : 'Why you lost'}</div>${rows.map((x) => `<div class="whyr" ${x.who ? '' : 'style="grid-template-columns:1fr"'}>${x.who ? `<div class="face">${pic(x.who, x.kit, { crop: '26 14 148 148', mood: x.mood })}</div>` : ''}<div><b>${x.title}</b><br>${x.text}</div></div>`).join('')}`; 
   F.act.className = 'act two white'; F.act.innerHTML = '<button class="btn quiet" style="flex:1">Exit</button><button class="btn" style="flex:2">Rematch</button>'; gate.change(); room(); S.insetNow = S.inset.slice(); podium(S, won, sq); if (calm()) S.jump(1600); else { S.run(0.02); S.draw(); }
+  const [out, again] = F.act.querySelectorAll('button'); F.act.onclick = null; again.onclick = () => start(id, 1 - seat); out.onclick = menu; ended(id, seat, won, a, b, r);
+}
+function ended(id, seat, won, a, b, r) {
   snd.play(won === null ? 'draw' : won ? 'win' : 'lose'); buzz(won ? [50, 60, 30, 60, 80] : 15);
-  const [out, again] = F.act.querySelectorAll('button'); F.act.onclick = null; again.onclick = () => start(id, 1 - seat); out.onclick = menu;
   if (LOCAL) { window.__cup.done = (window.__cup.done || 0) + 1; window.__cup.last = { id, seat, won, score: [a, b], how: r.how }; }
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && abort) closeSheet.now ? closeSheet() : leaveSheet(); });
@@ -194,8 +199,8 @@ let leaving = false; setInterval(() => keepMatch(leaving), 1500); // the browser
 addEventListener('pagehide', () => { leaving = true; keepMatch(true); }); addEventListener('pageshow', () => { leaving = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden) keepMatch(leaving); });
 function offer(s) {
   const g = GAMES.find((x) => x.id === s.id), [a, b] = [s.state.score[s.seat], s.state.score[1 - s.seat]], at = a === b ? `It is ${a}-${b}.` : a > b ? `You lead ${a}-${b}.` : `You trail ${a}-${b}.`; menu(); store.set(s);
-  const v = sheet(`<h2>Go on with your match?</h2><p>${g.title}. ${at} The clock starts again when you go on. If you give up, you lose the match.</p><div class="two"><button class="btn quiet" style="flex:1">Give up</button><button class="btn" style="flex:2">Continue</button></div>`, { stay: true }), [no, yes] = v.querySelectorAll('.btn');
+  const v = sheet(`<h2>Go on with your match?</h2><p>${g.title}. ${at} The clock starts again when you go on. If you give up, you lose the match.</p><div class="two"><button class="btn quiet" style="flex:1">Give up</button><button class="btn" style="flex:2">Continue</button></div>`, { stay: true }), [no, yes] = v.querySelectorAll('.btn'); yes.focus({ preventScroll: true }); // never on Give up
   yes.onclick = () => { closeSheet(); start(s.id, s.seat, s); }; no.onclick = () => { store.clear(); closeSheet(); };
 }
-const left = TEST.auto ? null : store.find((s) => GAMES.some((g) => g.id === s.id && g.ready) && s.state?.phase && (!TEST.variant || TEST.variant === s.id));
+const left = TEST.auto ? null : store.find((s) => playable(s) && (!TEST.variant || TEST.variant === s.id));
 if (left) offer(left); else if (GAMES.some((t) => t.id === TEST.variant && t.ready)) start(TEST.variant, TEST.seat === 1 ? 1 : 0); else menu();

@@ -45,13 +45,6 @@
 .two { display: flex; gap: 8px; }
 
 /* Build-Up: three plays, and what happens written on the grass */
-.plays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.play { background: #fff; border-radius: var(--r); padding: 12px 8px 9px !important; display: flex; flex-direction: column; justify-content: flex-start; gap: 5px; position: relative; font-size: 14px !important; line-height: 1.15 !important; }
-.play b { font: 700 27px/.9 var(--head); } .play u { text-decoration: none; color: var(--ink-2); display: block; } .play em { position: absolute; right: 4px; top: -11px; box-shadow: 0 0 0 2px var(--fog); font: 700 14px/20px var(--text); background: #D8F58A; color: var(--ink); border-radius: 4px; padding: 0 4px; }
-.play.on { background: var(--ink); color: #fff; } .play.on u { color: #CFE0D6; } .play.on::before { content: ''; position: absolute; left: 50%; top: -8px; margin-left: -9px; border: 9px solid transparent; border-top: 0; border-bottom-color: var(--ink); }
-.res { position: absolute; transform: translate(-50%, 0); width: 156px; border-radius: var(--r); padding: 7px 6px 5px; background: #fff; text-align: center; z-index: 2; box-shadow: 0 0 0 2px rgba(20,38,28,.35); } .res small { display: block; font: 700 14px/1.1 var(--text); } .res b { display: block; font: 700 27px/.95 var(--head); padding-top: 4px; }
-.res.ask0 { width: 136px; background: var(--them-soft); color: var(--them-deep); } .res.ask0 b { font-size: 22px; padding: 3px 0 1px; }
-.res.goal, .res.won { background: var(--you); } .res.goal b { font-size: 44px; line-height: .85; } .res.good { background: var(--you-soft); } .res.bad { background: var(--them-soft); color: var(--them-deep); } .res.lost { background: var(--them); color: #fff; }
 
 .dots { display: flex; gap: 3px; justify-content: center; padding: 4px 0 1px; } .dots i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; } .dots i.f { background: currentColor; }
 
@@ -150,8 +143,7 @@
 @container (max-height: 720px) {
   .bug, .ask, .calls, .btn { --bug: 52px; --askh: 50px; --btn: 50px; --t-ask: 26px; }
   .ask { padding: 2px 10px 5px; } .clock { width: 44px; height: 44px; font-size: 25px; } .calls div { font-size: 23px; padding: 5px 10px 3px; }
-  .play { padding: 8px 6px 6px !important; gap: 2px; } .play b { font-size: 23px; } .res { width: 150px; padding: 5px 4px 3px; } .res b { font-size: 23px; } .res.goal b { font-size: 36px; }
-  .sty button { grid-template-columns: 96px 1fr; } .sty .tx { padding-left: 10px; gap: 1px; } .sty .tx b { font-size: 26px; } .sty .tx span { font-size: 14px; }  .styles { padding-top: 6px; } .swp b { font-size: 23px; } .swp { grid-template-columns: 80px 1fr 62px; } .swap div { padding: 5px 4px; } .out b { font-size: 36px; } .out i { font-size: 18px; }
+    .sty button { grid-template-columns: 96px 1fr; } .sty .tx { padding-left: 10px; gap: 1px; } .sty .tx b { font-size: 26px; } .sty .tx span { font-size: 14px; }  .styles { padding-top: 6px; } .swp b { font-size: 23px; } .swp { grid-template-columns: 80px 1fr 62px; } .swap div { padding: 5px 4px; } .out b { font-size: 36px; } .out i { font-size: 18px; }
   .act { padding: 6px 8px; } .dock { padding-top: 6px; } .chip { height: 52px; } .bar { height: 20px; line-height: 20px; } .bars { padding-bottom: 7px; gap: 4px; }
   .plan .rate { font-size: 30px; } .plan .in { padding: 4px 5px; } .plan .in b { font-size: 19px; } .plan .in i { font-size: 14px; } .plan .in strong { font-size: 17px; padding: 2px 0 1px; } .six .card .rate { font-size: 36px; } .six .ft { font-size: 21px; } .eleven .duel { font-size: 18px; } .eleven .duel .num, .pair b { font-size: 21px; } .c70 { grid-template-columns: 100px 1fr; } .c70 b { font-size: 26px; } .c70 .tx { font-size: 14px; } .mbars { padding: 6px 10px; gap: 4px; } .mbars .bar { height: 26px; line-height: 26px; } .past { padding: 5px 8px; margin-top: 4px; }
   .third { min-height: 98px; } .third .tx { padding: 8px 10px 6px; } .third .tx b { font-size: 36px; } .third .tx p { font-size: 15px; }

@@ -20,7 +20,7 @@ export const say = (ctx, sub) => { const s = top(ctx).querySelector('.ask small'
 
 /** Man against man. a, b: lists of { name, rating, place, plus }. lead: 'y' | 'r' | ''. size 0 to 3 arrows. */
 export function duelRow(a, b, lead, size) {
-  const f = (m, mine) => `<span class="face">${pic(m.name, kitOf(mine, m.place), { crop: (mine ? b : a).length > 1 ? FACE : '42 48 116 90' })}</span>`, nm = (m) => `<span class="nm${m.name.length > 9 ? ' longer' : ''}">${m.name}${m.plus ? `<em>+${m.plus}</em>` : ''}</span>`, arrows = `<span class="lead" aria-hidden="true">${(lead === 'y' ? '&#9654;' : '&#9664;').repeat(size)}</span>`;
+  const f = (m, mine) => `<span class="face">${pic(m.name, kitOf(mine, m.place), { crop: (mine ? b : a).length > 1 ? FACE : '42 48 116 90' })}</span>`, nm = (m) => `<span class="nm${m.name.length > 9 ? ' longer' : ''}"><i>${m.name}</i>${m.plus ? `<em>+${m.plus}</em>` : ''}</span>`, arrows = `<span class="lead" aria-hidden="true">${(lead === 'y' ? '&#9654;' : '&#9664;').repeat(size)}</span>`;
   const mine = a.length > 1 ? `<div class="pair y">${a.map((m) => `<div>${f(m, true)}${nm(m)}<b>${m.rating}</b></div>`).join('')}</div>` : `<div class="p">${f(a[0], true)}${nm(a[0])}</div><div class="num y">${a[0].rating}</div>`;
   const theirs = b.length > 1 ? `<div class="pair">${b.map((m) => `<div><b>${m.rating}</b>${nm(m)}${f(m, false)}</div>`).join('')}</div>` : `<div class="num r">${b[0].rating}</div><div class="p">${nm(b[0])}${f(b[0], false)}</div>`;
   return `<div class="duel ${lead}${a.length > 1 ? ' two2 lft' : b.length > 1 ? ' two2' : ''}">${mine}${arrows}${theirs}</div>`;

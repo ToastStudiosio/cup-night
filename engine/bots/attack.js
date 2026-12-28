@@ -1,66 +1,58 @@
 import { pick, soft, solve, normalise } from '../shared.js';
-import { PLAYS, CALLS, ALWAYS, outcome } from '../attack.js';
+import { PLAYS, CALLS, outcome, likely } from '../attack.js';
+import { AHEAD } from '../attack_tables.js';
 import { memo, fadedCounts, best } from './memo.js';
 import { READ, read, lean, lately, answer } from './reader.js';
 
 export const knobs = {
-  easy: { random: 0.3, streak: 0.4, t: 2 },
-  hard: { ...READ, countFade: 0.92, t: 0.04 },
+  easy: { random: 0.3, streak: 0.4, t: 1.3 },
+  hard: { ...READ, from: 0.3, max: 0.9, countFade: 0.92, repeat: 0.9, bigT: 2, t: 0.04 },
 };
-const N = [0, 1, 2];
-const at = (z, sp, su, h) => z * 24 + sp * 8 + su * 2 + h; // su 3 = nothing set up
+const N = [0, 1, 2], EVEN = [1 / 3, 1 / 3, 1 / 3];
 
-/** Chance of scoring from every state, working backwards. Table values are from the attacker's side. */
-export function buildPlan(att, def, c) {
-  let T, counter = 0;
-  for (let round = 0; round < 4; round++) {
-    T = [];
-    const value = (z, sp, su, h) => {
-      const k = at(z, sp, su, h);
-      if (T[k]) return T[k].v;
-      const M = N.map((p) => N.map((d) => {
-        const o = outcome(att, def, { zone: z, space: sp, setup: su === 3 ? null : su, held: !!h }, p, d, c);
-        if (o.result === 'goal') return 1;
-        if (o.result === 'lost') return z === 0 ? -counter : 0;
-        return value(o.pos.zone, o.pos.space, o.pos.setup, o.pos.held ? 1 : 0);
-      }));
-      T[k] = { ...solve(M, 120), M };
-      return T[k].v;
-    };
-    const plain = value(0, 0, 3, 0), ahead = value(0, c.counterSpace, 3, 0);
-    counter = (ahead - plain) * 0.9;
-    for (const z of N) for (const sp of N) for (const su of [0, 1, 2, 3]) for (const h of [0, 1]) value(z, sp, su, h);
-  }
-  return T;
+/**
+ * Chance of a goal for every pair of cards in this zone (M, from the attacker's side), the balanced mix p and q, and its value v.
+ * The zones ahead are on nobody's screen, so they count as an average over all tables (AHEAD).
+ */
+export function buildPlan(att, def, zone, c, ahead = AHEAD) {
+  const M = N.map((p) => N.map((q) => { const { to } = outcome(att, def, zone, p, q, c); return to === null ? 0 : to === 3 ? 1 : ahead[to][p][q]; }));
+  return { ...solve(M, 150), M };
 }
 const planFor = memo(buildPlan);
-export const plan = (view) => planFor(JSON.stringify([view.att, view.def, view.config]), view.att, view.def, view.config);
-export const stateOf = (T, v) => T[at(v.zone, v.space, v.setup === null ? 3 : PLAYS.indexOf(v.setup), v.held ? 1 : 0)];
+export const plan = (v) => planFor(JSON.stringify([v.att, v.def, v.zone, v.config]), v.att, v.def, v.zone, v.config);
 
-const rivalPast = (v, mine) => v.history.filter((h) => (h.attacker === v.seat) === mine).map((h) => (mine ? CALLS.indexOf(h.call) : PLAYS.indexOf(h.play)));
+/** Past choices in the role I have now: his, or mine. */
+export function past(v, whose) {
+  const attack = v.role === 'attack', plays = attack === (whose === 'mine');
+  return v.history.filter((h) => (h.attacker === v.seat) === attack).map((h) => (plays ? PLAYS.indexOf(h.play) : CALLS.indexOf(h.call)));
+}
+/** What each option is worth to me against a mix of his, and to him against a mix of mine. */
+export function worth(v, M) {
+  const rows = (w) => N.map((i) => N.reduce((x, j) => x + w[j] * M[i][j], 0)), cols = (w) => N.map((j) => -N.reduce((x, i) => x + w[i] * M[i][j], 0));
+  return v.role === 'attack' ? { mine: rows, his: cols } : { mine: cols, his: rows };
+}
 
 export function easy(v, r, memory = {}) {
   const k = (memory.knobs ?? knobs).easy, attack = v.role === 'attack', names = attack ? PLAYS : CALLS;
   if (r() < k.random) return names[Math.floor(r() * 3)];
-  const past = rivalPast(v, attack), n = past.length;
-  if (n >= 2 && past[n - 1] === past[n - 2] && r() < k.streak) return names[attack ? ALWAYS.indexOf(past[n - 1]) : past[n - 1]];
-  const a = v.att[v.zone], d = v.def[v.zone];
-  const u = attack ? N.map((p) => a[p] + (v.setup === PLAYS[p] ? v.config.setup : 0)) : N.map((q) => a[q] * 0.5 + d[q] * 0.5);
-  return names[pick(soft(u, k.t), r)];
+  const his = past(v, 'his'), n = his.length;
+  if (n >= 2 && his[n - 1] === his[n - 2] && r() < k.streak) return names[attack ? (his[n - 1] + 1 + Math.floor(r() * 2)) % 3 : his[n - 1]];
+  return names[pick(soft(attack ? v.att : N.map((i) => (v.att[i] + v.def[i]) / 2), k.t), r)];
 }
 
 export function hard(v, r, memory = {}) {
-  const k = (memory.knobs ?? knobs).hard, attack = v.role === 'attack', { M, p, q } = stateOf(plan(v), v);
-  const his = rivalPast(v, attack), mine = v.history.filter((h) => (h.attacker === v.seat) === attack).map((h) => (attack ? PLAYS.indexOf(h.play) : CALLS.indexOf(h.call)));
-  // My result for each option against a mix of his, and his result for each option against a mix of mine.
-  const rows = (mix) => N.map((i) => mix.reduce((x, w, j) => x + w * M[i][j], 0)), cols = (mix) => N.map((j) => -mix.reduce((x, w, i) => x + w * M[i][j], 0));
-  const [myValue, hisValue] = attack ? [rows, cols] : [cols, rows], hisAnswer = (mix) => lean(3, best(hisValue(mix)));
+  const k = (memory.knobs ?? knobs).hard, attack = v.role === 'attack', { M, p, q } = plan(v), w = worth(v, M);
+  const his = past(v, 'his'), hisAnswer = (mix) => lean(3, best(w.his(mix)));
+  const ago = (n) => (his.length >= n ? lean(3, his.at(-n), k.repeat) : EVEN), hint = likely(v.att, v.def, v.zone, v.config);
   const guesses = [
     attack ? q : p,
-    normalise(fadedCounts(his, 3, k.countFade).map((x) => x + 1)), // he repeats himself
-    hisAnswer(lately(mine, 3)), // he answers what I have been doing
-    hisAnswer(lean(3, best(myValue(lately(his, 3))))), // he answers my answer to him
+    normalise(fadedCounts(his, 3, k.countFade).map((x) => x + 1)), // his past choices
+    hisAnswer(lately(past(v, 'mine'), 3)), // he answers me
+    hisAnswer(lean(3, best(w.mine(lately(his, 3))))), // he is one step ahead
+    ago(1), ago(2), ago(3), // he repeats a short cycle
+    soft(attack ? N.map((i) => (v.att[i] + v.def[i]) / 2) : v.att, k.bigT), // he likes big numbers
+    hisAnswer(lean(3, best(attack ? hint.play : hint.call), 1)), // he answers his own "Numbers suggest" line, which is about me
   ];
   const { trust, expected } = read((memory.read ??= {})[v.role] ??= {}, guesses, his.length ? his.at(-1) : null, k);
-  return (attack ? PLAYS : CALLS)[answer(attack ? p : q, myValue(expected), trust, k.t, r)];
+  return (attack ? PLAYS : CALLS)[answer(attack ? p : q, w.mine(expected), trust, k.t, r)];
 }
