@@ -1,0 +1,131 @@
+/* THE GAFFER. Pick five men and a shape, then one style for every 15 minutes. All results on the cards come from engine preview(). */
+import * as engine from '../../engine/manager.js';
+import { YOU, RIVAL } from '../cast.js';
+import { Draw } from '../draw.js';
+import { el, pic, manRow, slots, duel, pressureBars } from '../cards.js';
+import { Scene } from '../pitch.js';
+import { lineup, attackOn, celebrate, calmDown, still, id } from '../plays.js';
+
+const { STYLES, strength, beats, applyChange } = engine, F = ['5-4-1', '4-4-2', '3-4-3'];
+const NAME = { press: 'Press', keep: 'Keep the ball', break: 'Break' }, IF = { press: 'If they press', keep: 'If they keep it', break: 'If they break' }, LINE = { press: 'Beats Keep: wins it back.', keep: 'Beats Break: nothing to steal.', break: 'Beats Press: runs in behind.' }, LOVES = { press: 'loves to press', keep: 'loves to keep it', break: 'loves to break' }, SHORT = { press: 'Press', keep: 'Keep', break: 'Break' };
+const WON = { press: ['pressed', 'won it off them'], keep: ['kept the ball', 'left nothing to steal'], break: ['broke', 'ran in behind the press'] }, POS = ['Defender', 'Midfield', 'Striker'], CROP = '14 4 172 150', ROLE = ['CB1', 'CM', 'ST'];
+/* Fifteen names a side, by position. A card is always the same man, so no name comes twice in a match. */
+const MEN = [[['Moran', 'Novak', 'Nwosu', 'Pires', 'Lasko'], ['Vask', 'Sefu', 'Quayle', 'Ferro', 'Dane'], ['Adeyo', 'Ruiz', 'Tully', 'Ilic', 'Bako']], [['Lund', 'Brandt', 'Juric', 'Costa', 'Varga'], ['Kone', 'Silvano', 'Marchetti', 'Ito', 'Rask'], ['Okoro', 'Diallo', 'Salas', 'Petrov', 'Tamba']]];
+const nameOf = (mine, p) => { const [r, i] = p.id.split('-').map(Number); return MEN[mine ? 0 : 1][p.pos][r < 3 ? i : r]; };
+/** The eleven on the pitch: the three leaders in their places, the others from the squad list. */
+function eleven(mine, side) { const base = { ...(mine ? YOU : RIVAL) }, was = ROLE.map((r) => base[r]), now = side.line.map((p) => nameOf(mine, p)), spare = was.filter((n) => !now.includes(n)); for (const r in base) if (!ROLE.includes(r) && now.includes(base[r])) base[r] = spare.shift(); ROLE.forEach((r, i) => { base[r] = now[i]; }); return base; }
+const squads = (v, me) => ({ you: eleven(true, v.sides[me]), rival: eleven(false, v.sides[1 - me]) });
+const team = (v) => slots([0, 1, 2, 3, 4].map((i) => { const p = v.myPicks[i]; return p ? { who: nameOf(true, p), rate: p.rating, label: i < 3 ? POS[i] : 'Sub' } : { label: i < 3 ? POS[i] : 'Sub' }; }), 'Your team', 'one man leads each line, two subs');
+const minute = (v) => (v.extra ? 'Extra|time' : `${v.minute}'`);
+
+function pick(ctx) { ({ draft, formation, spell })[ctx.view.phase](ctx); }
+function draft(ctx) {
+  const v = ctx.view, sub = v.round > 2; ctx.moment(`Pick|${v.round + 1} of 5`);
+  ctx.ask(sub ? `Pick ${v.round === 3 ? 'your first' : 'your second'} sub` : `Pick your ${['lead defender', 'midfield leader', 'striker'][v.round]}`, sub ? 'He can come on fresh, but only for the man in his own place.' : `He sets how well your whole ${['back line', 'midfield', 'front line'][v.round]} plays. They pick from three just like these.`);
+  ctx.stage.classList.add('fog'); ctx.stage.append(el(`<div class="man3">${v.board.map((p, i) => manRow({ who: nameOf(true, p), rate: p.rating, attr: `data-i="${i}"`, lines: [sub ? `${POS[p.pos]}. Best at <b>${SHORT[p.fav]}</b>` : `Best at <b>${SHORT[p.fav]}</b>`], foot: `<div class="lg">${Draw.legs(p.rating, v.config.tire[p.stamina], v.config.spells, 118, 34)}</div><p class="tl">Loses ${v.config.tire[p.stamina]} a spell</p>` })).join('')}</div>`)); ctx.dock.append(el(`<div>${team(v)}</div>`));
+  let on = null; const rows = ctx.stage.querySelectorAll('.mrow'), choose = (i) => { if (i === on) return; on = i; const n = nameOf(true, v.board[i]); rows.forEach((r, k) => { r.classList.toggle('on', k === i); r.setAttribute('aria-pressed', k === i); r.querySelector('.im').innerHTML = pic(nameOf(true, v.board[k]), k === i ? 'you' : 'free', { crop: '24 6 152 176' }); }); ctx.select(i, `Pick ${n}`); };
+  rows.forEach((r, i) => { r.onclick = () => choose(i); }); ctx.memo.choose = choose;
+}
+const shapeArt = (rows, W, H) => Draw.pitch({ W, H, cx: 34, cy: 52.5, m: H / 108, soft: 1, inner: (X, Y) => Draw.squad([[1, 98], ...rows].flatMap(([n, y]) => Array.from({ length: n }, (_, i) => ({ kit: y === 98 ? 'gkyou' : 'you', x: W * (0.5 + (i - (n - 1) / 2) * (n > 4 ? 0.19 : n > 3 ? 0.235 : 0.29)), y: Y(y), s: Math.min(24, W * 0.175), noshade: 1, pose: 'stand', dir: 180, hair: ['black', 'brown', 'fair'][i % 3], skin: ['b', 'd', 'a', 'c', 'e'][(i * 2 + y) % 5] })))) });
+const SHAPES = [[[5, 78], [4, 52], [1, 24]], [[4, 78], [4, 50], [2, 22]], [[3, 78], [4, 50], [3, 22]]], WORDS = ['Close it up', 'Balanced', 'Open it up'];
+const both = (n) => (n ? `${n > 0 ? '+' : '-'}${Math.abs(n)} pressure a spell, for both teams` : 'Pressure as it comes, for both teams');
+function formation(ctx) {
+  const v = ctx.view; ctx.moment('Shape'); ctx.ask('Choose your shape', 'You can change it later, one step at a time.'); ctx.stage.classList.add('fog');
+  ctx.stage.append(el(`<div class="shapes">${F.map((f, i) => `<button class="card" data-opt data-i="${i}"><b class="f">${f}</b><span class="map"></span><span class="t"><b>${WORDS[i]}</b><small>${both(engine.preview(v, i).bothGainPerSpell)}</small></span></button>`).join('')}</div>`)); ctx.dock.append(el(`<div>${team(v)}</div>`));
+  const maps = ctx.stage.querySelectorAll('.map'), paint = () => maps.forEach((m, i) => { const w = m.clientWidth, h = m.clientHeight; if (w && h) m.innerHTML = shapeArt(SHAPES[i], w, h); }); ctx.memo.paint = paint; ctx.layout(); paint();
+  let on = null; const cards = ctx.stage.querySelectorAll('.card'), choose = (i) => { if (i === on) return; on = i; cards.forEach((c, k) => { c.classList.toggle('on', k === i); c.setAttribute('aria-pressed', k === i); }); ctx.select(i, `Kick off ${F[i]}`); }; cards.forEach((c, i) => { c.onclick = () => choose(i); }); ctx.memo.choose = choose;
+}
+function barsOf(ctx, v) { const m = ctx.memo; if (!m.bars) m.bars = pressureBars({ full: v.config.bar, names: ['Your pressure', 'Their pressure'] }); m.bars.set([v.sides[ctx.me].bar, v.sides[ctx.them].bar]); ctx.status(m.bars.node); return m.bars; }
+/**
+ * What a style of mine brings against each of theirs, asked of the engine for every change they could make: both teams are open to both.
+ * now: as things stand. turn: the result that is worst for me when a change of theirs alters it, or null; turns: every such result, the worst first. mine, theirs: the lowest and highest bar while the result stays.
+ */
+export function boxes(v, choice) {
+  const me = v.sides[v.seat], them = v.sides[v.rival], [a, b] = [v.score[v.seat], v.score[v.rival]];
+  return STYLES.map((rival) => {
+    const all = engine.changesFor(them).map((change) => { const o = engine.playSpell(me, them, choice, { style: rival, change }, v.config), my = o.goals[0], th = o.goals[1], bars = o.sides.map((s) => s.bar), d = a + my - b - th, end = v.extra ? Math.sign(d || bars[0] - bars[1]) : null; return { change, my, th, bars, d, end, score: `${a + my}-${b + th}`, key: `${a + my}-${b + th}/${end}` }; }), now = all.find((o) => o.change === 'none'), same = all.filter((o) => o.key === now.key), other = all.filter((o) => o.key !== now.key).sort((p, q) => (p.end ?? p.d) - (q.end ?? q.d) || p.d - q.d || q.th - p.th);
+    const span = (i) => [Math.min(...same.map((o) => o.bars[i])), Math.max(...same.map((o) => o.bars[i]))]; return { rival, now, turn: other[0] ?? null, turns: other.filter((o, i) => other.findIndex((x) => x.key === o.key) === i), all, mine: span(0), theirs: span(1) };
+  });
+}
+const END = { 1: 'you win', 0: 'level', '-1': 'they win' }, span = ([p, q]) => (p === q ? p : `${p} to ${q}`);
+function outs(v, choice) {
+  return `<div class="outs">${boxes(v, choice).map(({ rival, now, turn, turns, mine, theirs }) => { const { my, th } = now, cls = my && th ? 'both' : my ? 'goal' : th ? 'lost' : 'even', word = now.end !== null ? (now.d ? END[now.end] : now.end ? `${END[now.end]} on the bar` : 'level') : my && th ? 'both score' : my ? (my > 1 ? `you score ${my}` : 'you score') : th ? (th > 1 ? `they score ${th}` : 'they score') : 'no goal';
+    return `<div class="out ${cls}" data-rival="${rival}"><small>${IF[rival]}</small><b>${now.score}</b>${turn ? `${now.end !== null && !now.d ? `<i>${END[now.end]}</i>` : ''}<em>or ${turns.map((o) => (o.end === null || o.d ? o.score : o.score === now.score ? END[o.end] : `${o.score}, ${END[o.end]}`)).join(' or ')} if they change</em>` : `<i>${word}</i>`}<small>${turn ? '' : th && !my ? `your bar <span>${span(mine)}</span>` : my && !th ? `their bar <span>${span(theirs)}</span>` : my ? '' : `you ${span(mine)}<br>they <span>${span(theirs)}</span>`}</small></div>`; }).join('')}</div>`;
+}
+function spell(ctx) {
+  const v = ctx.view, me = v.sides[ctx.me], c = v.config, changes = [...new Set(v.legal.map((l) => l.change))], used = STYLES.map((s) => [s, v.recent.filter((x) => x === s).length]).filter((q) => q[1]).sort((a, b) => b[1] - a[1]); let style = null, change = 'none', open = false;
+  ctx.moment(minute(v)); barsOf(ctx, v); ctx.stage.classList.add('fog'); const times = (n) => ['', 'once', 'twice'][n] || `${n} times`;
+  const heading = () => (open ? ctx.ask('One change this spell', 'Fresh legs, or more risk. They see it only after you both lock.') : ctx.ask(v.extra ? 'How do you play extra time?' : 'How do you play the next 15?', style ? 'They may change one man or their shape too. Each box counts that in.' : used.length ? `They used ${used.map(([s, n], i) => `<i>${SHORT[s]} ${times(n)}${i < used.length - 1 ? ',' : '.'}</i>`).join(' ')}` : 'A full bar is a goal. Each style beats one and loses to one.'));
+  const swapText = (ch) => { const p = me.bench[+ch[3]], off = me.line[p.pos]; return [nameOf(true, p), p, nameOf(true, off), off]; }, label = (ch) => (ch === 'none' ? 'none yet' : ch === 'up' ? `open up to ${F[me.shape + 1]}` : ch === 'down' ? `close up to ${F[me.shape - 1]}` : `${swapText(ch)[0]} for ${swapText(ch)[2]}`);
+  const say = () => { if (style) ctx.select({ style, change }, NAME[style] + (change === 'none' ? '' : change.startsWith('sub') ? `, ${swapText(change)[0]} on` : change === 'up' ? ', open up' : ', close up')); else ctx.select(change === 'none' ? null : { style: v.default.style, change }, 'Now tap a style', { ready: false }); };
+  const styles = () => {
+    const line = applyChange(me, { style: 'keep', change }).line, q = Object.fromEntries(STYLES.map((s) => [s, engine.preview(v, { style: s, change })]));
+    const free = line.filter((p) => !STYLES.some((s) => line.filter((m) => m.fav === s).sort((a, b) => strength(b) - strength(a))[0] === p)); const node = el(`<div class="styles">${STYLES.map((s, i) => { const fans = line.filter((p) => p.fav === s).sort((a, b) => strength(b) - strength(a)), f = fans[0] ?? free.shift() ?? line[i], n = nameOf(true, f), k = q[s].menBonus, note = !fans.length ? 'Nobody here is best at it' : `${fans.map((p) => nameOf(true, p)).join(fans.length > 2 ? ', ' : ' and ')}${fans.length > 2 ? '' : fans.length > 1 ? ' love it' : ' loves it'}${k ? `: +${k}` : ', but too tired'}`; return `<div class="sty${s === style ? ' on' : style ? ' rest' : ''}" data-s="${s}"><button data-opt aria-pressed="${s === style}"><span class="im">${pic(n, 'you', { crop: CROP })}</span><span class="tx"><b>${NAME[s]}</b><span>${LINE[s]}</span><span class="fav">${note}</span></span></button>${s === style ? outs(v, { style: s, change }) : ''}</div>`; }).join('')}</div>`);
+    ctx.stage.replaceChildren(node); node.onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) choose(b.dataset.s); };
+    ctx.dock.replaceChildren(changes.length > 1 ? el(`<button class="chg${change === 'none' ? '' : ' made'}"><span>One change</span><b>${label(change)}</b><i>${change === 'none' ? 'Tap to make one' : 'Change'}</i></button>`) : el('<div class="chg"><span>No changes left</span></div>')); const b = ctx.dock.querySelector('button'); if (b) b.onclick = () => { ctx.changed(); open = true; ctx.snd.play('tap'); heading(); list(); };
+  };
+  const list = () => {
+    const row = (ch) => { const on = ch === change ? ' on' : ''; if (!ch.startsWith('sub')) { const d = ch === 'up' ? c.shape : -c.shape; return `<button class="swp txt${on}" data-ch="${ch}"><span class="tx"><b>${ch === 'none' ? 'No change' : ch === 'up' ? `Open up to ${F[me.shape + 1]}` : `Close up to ${F[me.shape - 1]}`}</b>${ch === 'none' ? 'Everyone plays on, a little more tired.' : `${d > 0 ? '+' : '-'}${Math.abs(d)} pressure a spell, for both teams.`}</span></button>`; } const [a, p, b, off] = swapText(ch); return `<button class="swp${on}" data-ch="${ch}"><span class="im">${pic(a, 'you', { crop: '20 6 160 160' })}</span><span class="tx"><b>${a} ${p.rating} for ${b} ${strength(off)}</b>Fresh ${['defender', 'midfielder', 'striker'][p.pos]}. ${LOVES[p.fav].replace(/^./, (x) => x.toUpperCase())}.</span><span class="im off">${pic(b, 'you', { crop: '20 6 160 160' })}</span></button>`; };
+    const gone = (ch) => `<button class="swp txt" disabled><span class="tx">${ch === 'up' ? 'You cannot open up more.' : ch === 'down' ? 'You cannot close up more.' : `${nameOf(true, v.myPicks[3 + +ch[3]])} is on already.`}</span></button>`; // every row keeps its place
+    const n = el(`<div class="swps">${engine.CHANGES.map((ch) => (changes.includes(ch) ? row(ch) : gone(ch))).join('')}</div>`); ctx.stage.replaceChildren(n); ctx.dock.replaceChildren(el('<div class="lab">You see the new results before you lock.</div>')); ctx.select(style ? { style, change } : null, '', { ready: false }); ctx.button('Tap one', true);
+    n.onclick = (e) => { const b = e.target.closest('[data-ch]'); if (!b) return; if (b.disabled) return; ctx.changed(); change = b.dataset.ch; open = false; ctx.snd.play('tap'); heading(); styles(); say(); };
+  };
+  const choose = (s) => { if (s === style) return; style = s; heading(); styles(); say(); }; ctx.memo.choose = (q) => { change = q.change; style = q.style; heading(); styles(); say(); }; heading(); styles();
+}
+
+const via = { press: 'press', keep: 'pass', break: 'long' };
+function why(e, me) {
+  const m = e.choices[me].style, t = e.choices[1 - me].style, tail = `Pressure: you +${e.gains[me]}, they +${e.gains[1 - me]}.`;
+  if (e.styleWinner === null) return `You both ${WON[m][0]}. ${tail}`; const [w, who] = e.styleWinner === me ? [m, 'You'] : [t, 'They']; return `${who} ${WON[w][0]} and ${WON[w][1].replace('them', who === 'You' ? 'them' : 'you')}. ${tail}`;
+}
+/** What they changed in secret, in the engine's numbers: how far this spell went from what I was shown before I locked. '' when it came out as shown. */
+export function surprise(before, e, me) {
+  const x = e.choices[me], y = e.choices[1 - me]; if (y.change === 'none') return ''; const p = engine.preview(before, x).against.find((q) => q.rival === y.style), them = e.gains[1 - me] - p.theirGain, you = e.gains[me] - p.myGain, n = (q) => `${q > 0 ? '+' : '-'}${Math.abs(q)}`;
+  if (!them && !you) return ''; const did = e.subs[1 - me] ? `${nameOf(false, e.subs[1 - me].on)} came on` : y.change === 'up' ? 'They opened up' : 'They closed up'; return `${did}: ${them === you ? `${n(them)} for both` : [them && `${n(them)} for them`, you && `${n(you)} for you`].filter(Boolean).join(', ')}.`;
+}
+/** Both teams in the shape they really play, each in its own half. */
+const ORDER = ['LB', 'CB1', 'CB2', 'RB', 'LM', 'CM', 'RM', 'LW', 'RW', 'ST'];
+function inShape(S, shapes) { ['you', 'rival'].forEach((side, k) => { let n = 0; for (const [count, y] of SHAPES[shapes[k]]) for (let i = 0; i < count; i++) { let x = 34 + (i - (count - 1) / 2) * (count > 4 ? 12.5 : count > 3 ? 15 : 19), q = 57 + (y - 22) * 0.52; if (k) { x = 68 - x; q = 102 - q; } const m = S.man(id(side, ORDER[n++])); Object.assign(m, { x, y: q, H: k ? Math.PI : 0 }); m.home = [x, q]; m.sway = 0.05; } }); const st = S.man('you:ST'); Object.assign(st, { x: 33, y: 55 }); st.home = [33, 55]; S.give('you:ST'); S.b.got = -9; S.b.from = null; }
+const wide = (ctx, S) => { ctx.cover(ctx.H < 440 ? 84 : 104); const m = Math.min(ctx.W / 68, (S.H - S.inset[0] - S.inset[1]) / 82); S.look_at({ x: 34, y: 54, m, s: m * 4.1, k: 0.06 }, 0); };
+async function stop(ctx, S, title, sub, word, big, text) { const v = ctx.view; ctx.clear(); calmDown(S); S.labels(); ctx.moment(title.replace(' ', '|')); ctx.ask(title, sub); barsOf(ctx, v); lineup(S, squads(v, ctx.me), { attack: 'you', zone: 0, now: true }); inShape(S, [v.sides[ctx.me].shape, v.sides[ctx.them].shape]); wide(ctx, S); S.write(big); ctx.snd.play('half'); ctx.third(null, null, word, text); if (ctx.calm) S.jump(300); await ctx.hold(2800, 700); S.write(null); }
+async function reveal(ctx) {
+  const v = ctx.view, me = ctx.me, e = ctx.event('spell');
+  if (ctx.event('squads')) {
+    const [a, b] = [v.squads[me], v.squads[1 - me]], pair = (i, k, t) => `<div class="lab">${t}</div>${duel({ who: nameOf(true, a[i]), rate: a[i].rating }, { who: nameOf(false, b[k]), rate: b[k].rating })}`; ctx.clear(); ctx.moment('The|teams'); ctx.ask('The two teams', 'The leaders you meet all match.'); ctx.stage.classList.add('fog');
+    ctx.stage.append(el(`<div class="teams">${pair(2, 0, 'Your attack against their defence')}${pair(1, 1, 'Midfield')}${pair(0, 2, 'Your defence against their attack')}<div class="lab">Subs<span>theirs</span></div><div class="row">${[[true, a[3]], [true, a[4]], [false, b[3]], [false, b[4]]].map(([m, p]) => `<div class="chip slot"><div class="sl"><div class="face">${pic(nameOf(m, p), m ? 'you' : 'rival')}</div><b>${p.rating}</b></div><span>${POS[p.pos]}</span></div>`).join('')}</div></div>`)); ctx.snd.play('drum'); await ctx.hold(4200, 900); return;
+  }
+  const kick = ctx.event('kick_off'); if (kick) { const S = ctx.field(Scene), f = kick.formations; ctx.clear(); calmDown(S); S.labels(); ctx.moment('Kick-off'); ctx.ask('Kick-off', 'Fill your bar to score. It then starts again.'); barsOf(ctx, v); lineup(S, squads(v, me), { attack: 'you', zone: 0, now: true }); inShape(S, [f[me], f[1 - me]]); wide(ctx, S); ctx.third(null, null, `${F[f[me]]} against ${F[f[1 - me]]}`, `${ctx.late}Six spells of ${v.config.minutes} minutes. Most goals wins.`); ctx.snd.play('whistle'); if (ctx.calm) S.jump(300); await ctx.hold(2600, 700); return; }
+  if (!e) return;
+  const S = ctx.field(Scene), mine = e.goals[me], theirs = e.goals[1 - me], [x, y] = [e.choices[me], e.choices[1 - me]], bars = ctx.memo.bars ?? barsOf(ctx, ctx.before); ctx.clear(); calmDown(S); ctx.moment(e.extra ? 'Extra|time' : `${e.minute + v.config.minutes}'`); bars.set([e.barsFrom === undefined ? 0 : ctx.before.sides[me].bar, ctx.before.sides[1 - me].bar]); ctx.status(bars.node); ctx.calls(NAME[x.style], NAME[y.style], !!ctx.late);
+  const changed = [[true, x, me], [false, y, 1 - me]].map(([m, ch, s]) => { const q = e.subs[s]; return q ? `${m ? 'You' : 'They'}: ${nameOf(m, q.on)} on for ${nameOf(m, q.off)}` : ch.change === 'up' ? `${m ? 'You open' : 'They open'} up to ${F[v.sides[s].shape]}` : ch.change === 'down' ? `${m ? 'You close' : 'They close'} up to ${F[v.sides[s].shape]}` : null; }).filter(Boolean);
+  if (changed.length) { ctx.stage.append(el(`<div class="news in-fade">${changed.map((t) => `<p>${t}</p>`).join('')}</div>`)); }
+  const list = mine && theirs ? [me, 1 - me] : mine ? [me] : theirs ? [1 - me] : [e.gains[me] === e.gains[1 - me] ? (e.spell % 2 ? me : 1 - me) : e.gains[me] > e.gains[1 - me] ? me : 1 - me], sq = squads(v, me), score = ctx.before.score.slice(); let at = [ctx.before.sides[me].bar, ctx.before.sides[1 - me].bar];
+  const odd = surprise(ctx.before, e, me); ctx.cover((ctx.H < 440 ? 100 : 124) + (odd ? 20 : 0));
+  for (const [i, seat] of list.entries()) {
+    const own = seat === me, side = own ? 'you' : 'rival', goals = e.goals[seat], style = e.choices[seat].style, by = e.spell % 3 === 1 && !goals ? 'LW' : 'ST', small = S.H - S.inset[0] - S.inset[1] < 330; ctx.stage.querySelector('.third')?.remove(); calmDown(S); S.labels(); lineup(S, sq, { attack: side, zone: 1, now: true }); S.give(id(side, 'CM')); S.b.got = -9; S.b.from = null;
+    const mm = ctx.W / (small ? 60 : 46), h = (S.H - S.inset[0] - S.inset[1]) / mm; S.look_at({ x: 34, y: h / 2 - (S.flip ? 4.5 : 8), m: mm, s: small ? 24 : 31, k: 0.18 }, 0); 
+    const r = attackOn(S, { by, from: 'CM', via: via[style], end: goals ? 'goal' : ['save', 'wide', 'tackle', 'block'][(e.spell + e.gains[seat]) % 4] }), hero = id(side, by), foe = S.man(id(own ? 'rival' : 'you', by === 'ST' ? 'CB1' : 'RB')); S.at(260, () => S.label(id(side, 'CM'), S.man(id(side, 'CM')).who)); S.at(r.duel - 200, () => { S.labels(); S.label(hero, S.man(hero).who); if (by === 'ST') { foe.above = true; S.label(foe.id, foe.who); } }); await ctx.play(r.word, { min: 400 }); ctx.stage.querySelector('.news')?.remove(); foe.above = false;
+    const last = i === list.length - 1, to = last ? [v.sides[me].bar, v.sides[1 - me].bar] : own ? [v.sides[me].bar, at[1]] : [at[0], v.sides[1 - me].bar], gs = [last && !own && list.length > 1 ? 0 : own || last ? e.goals[me] : 0, own && list.length > 1 ? 0 : e.goals[1 - me]]; const grow = bars.grow(to, { goals: gs, ms: ctx.calm ? 0 : 900, speed: ctx.speed }); at = to; if (goals) { score[seat] += goals; ctx.score(score[me], score[1 - me], true); S.labels(); }
+    const who = S.man(hero).who, title = goals ? (own ? (goals > 1 ? `You score ${goals}!` : 'You score!') : goals > 1 ? `They score ${goals}` : 'They score') : own ? 'You come close' : 'They come close'; ctx.third(who, side, title, (i ? '' : ctx.late) + why(e, me) + (odd ? ` <b class="odd">${odd}</b>` : ''), goals ? 'roar' : 'grim'); if (goals) ctx.snd.play(own ? 'goal' : 'goalaway'); else ctx.snd.play(own ? 'rise' : 'groan'); ctx.buzz(goals && own ? [60, 80, 90] : 20);
+    await ctx.play(Math.max(60, r.end - r.word), { min: 850 }); if (goals) { const c = celebrate(S, hero, { big: own }); await ctx.play(c.end, { min: 700 }); } await ctx.live(grow); await ctx.hold(goals ? 700 : 1500, 500);
+  }
+  if (v.phase === 'over') return; const s = `${v.score[me]}-${v.score[1 - me]}`, lead = v.score[me] === v.score[1 - me] ? `Level at ${s}` : v.score[me] > v.score[1 - me] ? `You lead ${s}` : `You trail ${s}`;
+  if (ctx.event('half')) await stop(ctx, S, 'Half-time', 'Three spells left.', lead, s, 'Legs are going, so a fresh man counts for more.'); else if (ctx.event('extra_time')) await stop(ctx, S, 'Extra time', 'One more spell.', `Still ${s}`, s, 'If nobody leads after it, the fuller bar wins.');
+}
+function result(ctx) {
+  const v = ctx.view, r = v.result, me = ctx.me, won = r.winner === me, h = v.history, W = r.winner ?? me, rows = [], win = (s) => h.filter((q) => beats(q.choices[s].style, q.choices[1 - s].style)).length, lead = (s) => (v.sides ? nameOf(s === me, v.sides[s].line[2]) : '');
+  if (r.how === 'bar') rows.push({ who: lead(W), kit: won ? 'you' : 'rival', mood: 'roar', title: `Level on goals. ${won ? 'Your' : 'Their'} bar was fuller.`, text: `Your pressure ${r.bars[me]}, theirs ${r.bars[1 - me]}.` });
+  else if (r.how === 'draw') rows.push({ title: 'Level on goals and on pressure.', text: `Both bars ended at ${r.bars[me]}.` });
+  else { const g = h.filter((q) => q.goals[W]).at(-1); if (g) rows.push({ who: lead(W), kit: won ? 'you' : 'rival', mood: 'roar', title: `${won ? 'Your' : 'Their'} last goal came ${g.extra ? 'in extra time' : `by minute ${(g.spell + 1) * v.config.minutes}`}`, text: `${NAME[g.choices[W].style]} against ${NAME[g.choices[1 - W].style]}: +${g.gains[W]} pressure.` }); }
+  rows.push({ title: `Your style beat theirs in ${win(me)} of ${h.length} spells.`, text: `Theirs beat yours in ${win(1 - me)}. Same style in ${h.length - win(me) - win(1 - me)}.` }); const sum = (s) => h.reduce((n, q) => n + q.gains[s], 0); rows.push({ title: `Pressure in all: you ${sum(me)}, they ${sum(1 - me)}.`, text: 'Style, fresh legs and shape all add to it.' }); return rows;
+}
+
+const big = (box, list) => { box.innerHTML = `<div class="faces" style="grid-template-columns:repeat(${list.length},1fr)">${list.map(([n, k, m]) => pic(n, k, { crop: '44 14 112 150', mood: m })).join('')}</div>`; };
+const how = { title: 'The Gaffer in three pictures', rows: [
+  { title: 'Pick five men', text: 'One leads each line, two are subs. The number is how good he is. He tires as the match goes on.', art: (b) => big(b, [['Vask', 'you'], ['Adeyo', 'you']]) },
+  { title: 'Pick a style every 15 minutes', text: 'Press beats Keep. Keep beats Break. Break beats Press. They pick at the same time, in secret.', art: (b) => still(Scene, b, (S) => { S.attack = 'you'; S.ringOn = false; S.add([{ id: 'a', side: 'rival', who: 'Kone', num: 6, x: 35, y: 21 }, { id: 'b', side: 'you', who: 'Adeyo', num: 9, x: 28, y: 27 }]); S.give('a'); S.man('a').H = 0; S.look_at({ x: 33, y: 19.5, m: S.W / 26, s: Math.min(46, S.H * 0.27), k: 0.3 }, 0); S.go('b', [33, 23], 800); S.at(300, () => S.act('b', 'slide', 900)); S.go('a', [37, 17], 900); }, 640) },
+  { title: 'Fill the bar to score', text: 'A good spell adds pressure. A full bar is a goal, then it starts again. Six spells, most goals wins.', art: (b) => { b.innerHTML = '<div class="howbars"></div>'; const p = pressureBars({ full: 100, names: ['You', 'They'], of: false }); p.set([82, 34]); b.firstElementChild.append(p.node); } },
+] };
+export default { engine, how, pick, reveal, result, say: (v, c) => (v.phase === 'draft' ? nameOf(true, v.board[c]) : v.phase === 'formation' ? F[c] : NAME[c.style]), fit: (ctx) => { if (ctx.stage.querySelector('.map')) ctx.memo.paint?.(); }, shown: (ctx, c) => ctx.memo.choose?.(c), wait: true, begin: (ctx) => { ctx.memo.bars = null; ctx.status(null); },
+  faces: (ctx) => { const v = ctx.view; if (!v.sides) return { mine: ['Adeyo', 'Vask', 'Moran'], theirs: ['Okoro', 'Kone'] }; const n = (s) => [2, 1, 0].map((i) => nameOf(s === ctx.me, v.sides[s].line[i])); return { mine: n(ctx.me), theirs: n(ctx.them).slice(0, 2) }; },
+  turn: (v) => ({ key: v.phase, seconds: v.phase === 'draft' ? 15 : v.phase === 'spell' ? 20 : 10, prompt: v.phase === 'draft' ? 'Tap a man' : v.phase === 'formation' ? 'Tap a shape' : 'Tap a style to see what happens' }) };

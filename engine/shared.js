@@ -183,7 +183,7 @@ export const HOW = {
   bar: 'Level after extra time. Fuller Pressure bar', midfield: 'Level on goals. More midfield stars',
   stars: 'Level on goals and midfield. More stars playing', money: 'Level on everything else. More money left',
   open_lanes: 'Level after extra time. More open lanes made', timeouts: 'Too many timeouts', left: 'A player left the match',
-  draw: 'Level on every tie-break',
+  next_goal: 'Next goal wins', closer: 'No goal after 90. Closer to one', draw: 'Level on every tie-break',
 };
 
 /** Why a match ended on timeouts, naming the limit that was reached. */
